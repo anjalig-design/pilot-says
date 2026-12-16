@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilot Says!</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Trebuchet MS",Arial,sans-serif;background:#0f1b3d;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{margin:4px 0;font-size:2.4rem;color:#ffd23f}
+.wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:center;max-width:1100px;width:100%}
+.mb{background:#1c2b5e;border-radius:28px;padding:22px;box-shadow:0 8px 30px #0008;border:4px solid #3b5bdb}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;background:#050a1c;padding:22px;border-radius:16px;width:min(70vw,360px);aspect-ratio:1}
+.led{border-radius:50%;background:#2a0d12;transition:.15s}.led.on{background:#ff2d3d;box-shadow:0 0 18px 6px #ff2d3d99}
+#cmd{font-size:2.6rem;font-weight:bold;text-align:center;min-height:3.4rem;color:#7CFC9A;margin:10px 0}
+#info{text-align:center;font-size:1.2rem;color:#cfd8ff}
+.btns{display:flex;gap:14px;justify-content:center;margin:12px 0}
+button{font:inherit;font-size:1.5rem;padding:12px 28px;border:0;border-radius:14px;cursor:pointer;color:#fff;font-weight:bold}
+#play{background:#2f9e44}#pause{background:#f08c00}#stop{background:#e03131}button:disabled{opacity:.4;cursor:default}
+.rules{background:#16275a;border-radius:16px;padding:16px 22px;max-width:380px;font-size:1.15rem;line-height:1.6}
+.rules h2{margin:0 0 6px;color:#ffd23f}.rules b{color:#7CFC9A}
+#bar{height:14px;background:#1c2b5e;border-radius:7px;width:100%;overflow:hidden;margin-top:8px}#fill{height:100%;width:0;background:#ffd23f}
+#end{display:none;text-align:center;font-size:1.8rem;color:#ffd23f}
+</style></head><body>
+<h1>✈️ Pilot Says!</h1>
+<div class="wrap">
+ <div>
+  <div class="mb"><div class="grid" id="grid"></div></div>
+ </div>
+ <div style="flex:1;min-width:280px;max-width:480px">
+  <div id="cmd">Press Play!</div>
+  <div id="info">Time left: <span id="time">5:00</span> &nbsp;|&nbsp; Moves: <span id="count">0</span></div>
+  <div id="bar"><div id="fill"></div></div>
+  <div class="btns"><button id="play">▶ Play</button><button id="pause" disabled>⏸ Pause</button><button id="stop" disabled>⏹ Stop</button></div>
+  <div id="end"></div>
+  <div class="rules"><h2>Rules</h2>
+   ⬅️ Arrow left: <b>lean left</b><br>➡️ Arrow right: <b>lean right</b><br>⬆️ Arrow up: <b>arms up high</b><br>⬇️ Arrow down: <b>crouch down</b><br>
+   Move as soon as the arrow shows. Each new arrow comes after a few seconds. Pause stops the game, Stop ends it.</div>
+ </div>
+</div>
+<script>
+const P={left:["..#..",".#...","#####",".#...","..#.."],
+right:["..#..","...#.","#####","...#.","..#.."],
+up:["..#..",".###.","#.#.#","..#..","..#.."],
+down:["..#..","..#..","#.#.#",".###.","..#.."]};
+const TXT={left:"⬅️ Lean LEFT!",right:"Lean RIGHT! ➡️",up:"⬆️ Arms UP high!",down:"⬇️ Crouch DOWN!"};
+const DIRS=Object.keys(P),grid=document.getElementById("grid"),leds=[];
+for(let i=0;i<25;i++){const d=document.createElement("div");d.className="led";grid.appendChild(d);leds.push(d)}
+const $=id=>document.getElementById(id);
+const TOTAL=300,STEP=4;let left=TOTAL,state="idle",tick=null,moves=0,last="",sinceMove=STEP;
+function show(dir){leds.forEach(l=>l.classList.remove("on"));if(!dir)return;P[dir].forEach((row,r)=>[...row].forEach((c,k)=>{if(c==="#")leds[r*5+k].classList.add("on")}))}
+function fmt(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);g.gain.value=.1;o.frequency.value=660;o.start();o.stop(a.currentTime+.15)}catch(e){}}
+function next(){let d;do{d=DIRS[Math.floor(Math.random()*4)]}while(d===last);last=d;moves++;show(d);$("cmd").textContent=TXT[d];$("count").textContent=moves;beep()}
+function ui(){$("time").textContent=fmt(left);$("fill").style.width=(100*(TOTAL-left)/TOTAL)+"%"}
+function finish(msg){clearInterval(tick);state="idle";show(null);$("cmd").textContent="Great flying, Pilot! 🎉";$("end").style.display="block";$("end").textContent=msg+" You did "+moves+" moves.";$("play").disabled=false;$("play").textContent="▶ Play again";$("pause").disabled=true;$("stop").disabled=true}
+function run(){tick=setInterval(()=>{left--;sinceMove++;ui();if(left<=0){finish("Time's up!");return}if(sinceMove>=STEP){sinceMove=0;next()}},1000)}
+$("play").onclick=()=>{if(state==="paused"){state="playing";$("pause").textContent="⏸ Pause";run();return}
+ left=TOTAL;moves=0;last="";sinceMove=0;state="playing";$("end").style.display="none";$("count").textContent=0;ui();next();run();
+ $("play").disabled=true;$("pause").disabled=false;$("stop").disabled=false};
+$("pause").onclick=()=>{if(state==="playing"){state="paused";clearInterval(tick);$("pause").textContent="⏸ Paused";$("cmd").textContent="Paused ⏸ — press Play to continue";$("play").disabled=false;$("play").textContent="▶ Continue"}
+ };
+$("stop").onclick=()=>finish("Game stopped.");
+show(null);ui();
+</script></body></html>
